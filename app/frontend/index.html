@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cat vs Dog Detector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f5efe6;
+      --ink: #111111;
+      --card: #fffaf3;
+      --line: #111111;
+      --accent: #ff5a36;
+      --accent-2: #00a7a7;
+      --muted: #4f4f4f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Manrope", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 20%, rgba(255, 90, 54, 0.25), transparent 35%),
+        radial-gradient(circle at 90% 80%, rgba(0, 167, 167, 0.25), transparent 40%),
+        var(--bg);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .wrap {
+      width: min(920px, 100%);
+      border: 3px solid var(--line);
+      background: var(--card);
+      box-shadow: 10px 10px 0 var(--line);
+      overflow: hidden;
+    }
+    .hero {
+      border-bottom: 3px solid var(--line);
+      padding: 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: end;
+    }
+    h1 {
+      font-family: "Bebas Neue", sans-serif;
+      letter-spacing: 1px;
+      margin: 0;
+      font-size: clamp(40px, 7vw, 72px);
+      line-height: 0.95;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 430px;
+      margin-top: 8px;
+    }
+    .badge {
+      align-self: start;
+      font-weight: 800;
+      border: 2px solid var(--line);
+      padding: 6px 10px;
+      background: #fff;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      min-height: 440px;
+    }
+    .left, .right { padding: 20px; }
+    .left { border-right: 3px solid var(--line); }
+    .drop {
+      border: 2px dashed var(--line);
+      border-radius: 12px;
+      background: #fff;
+      min-height: 250px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .drop input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .preview {
+      max-width: 100%;
+      max-height: 230px;
+      object-fit: contain;
+      display: none;
+    }
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    button {
+      border: 2px solid var(--line);
+      background: var(--accent);
+      color: #fff;
+      font-weight: 800;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: transform 120ms ease;
+    }
+    button.secondary {
+      background: #fff;
+      color: var(--ink);
+    }
+    button:active { transform: translate(2px, 2px); }
+    .panel {
+      border: 2px solid var(--line);
+      background: #fff;
+      padding: 16px;
+      min-height: 130px;
+    }
+    .label {
+      font-family: "Bebas Neue", sans-serif;
+      font-size: 44px;
+      line-height: 1;
+      margin: 0 0 6px;
+    }
+    .metrics { font-size: 14px; color: var(--muted); line-height: 1.8; }
+    .hint {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--muted);
+      border-left: 4px solid var(--accent-2);
+      padding-left: 10px;
+    }
+    .status {
+      margin-top: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      min-height: 20px;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+      .left { border-right: none; border-bottom: 3px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>Cat / Dog<br>Detector</h1>
+        <p class="sub">Upload one image. The backend model returns dog and cat probabilities from your trained checkpoint.</p>
+      </div>
+      <div class="badge" id="apiState">API: checking...</div>
+    </section>
+
+    <section class="grid">
+      <div class="left">
+        <div class="drop">
+          <input id="fileInput" type="file" accept="image/*" />
+          <img id="preview" class="preview" alt="preview" />
+          <div id="dropHint">Click here to choose an image</div>
+        </div>
+        <div class="controls">
+          <button id="predictBtn">Run Inference</button>
+          <button id="clearBtn" class="secondary">Clear</button>
+        </div>
+        <div id="status" class="status"></div>
+      </div>
+
+      <div class="right">
+        <div class="panel">
+          <p class="label" id="resultLabel">-</p>
+          <div class="metrics" id="resultMetrics">Dog probability: -<br>Cat probability: -</div>
+        </div>
+        <div class="hint">Backend default endpoint: http://127.0.0.1:8000/predict</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000";
+    const fileInput = document.getElementById("fileInput");
+    const preview = document.getElementById("preview");
+    const dropHint = document.getElementById("dropHint");
+    const predictBtn = document.getElementById("predictBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusBox = document.getElementById("status");
+    const resultLabel = document.getElementById("resultLabel");
+    const resultMetrics = document.getElementById("resultMetrics");
+    const apiState = document.getElementById("apiState");
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${API_BASE}/health`);
+        if (!res.ok) throw new Error("health failed");
+        apiState.textContent = "API: online";
+      } catch {
+        apiState.textContent = "API: offline";
+      }
+    }
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      preview.src = url;
+      preview.style.display = "block";
+      dropHint.style.display = "none";
+      statusBox.textContent = `Selected: ${file.name}`;
+    });
+
+    clearBtn.addEventListener("click", () => {
+      fileInput.value = "";
+      preview.src = "";
+      preview.style.display = "none";
+      dropHint.style.display = "block";
+      statusBox.textContent = "";
+      resultLabel.textContent = "-";
+      resultMetrics.innerHTML = "Dog probability: -<br>Cat probability: -";
+    });
+
+    predictBtn.addEventListener("click", async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        statusBox.textContent = "Please choose an image first.";
+        return;
+      }
+
+      const form = new FormData();
+      form.append("file", file);
+
+      statusBox.textContent = "Running inference...";
+
+      try {
+        const res = await fetch(`${API_BASE}/predict`, {
+          method: "POST",
+          body: form,
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || "Request failed");
+        }
+
+        resultLabel.textContent = data.label;
+        resultMetrics.innerHTML =
+          `Dog probability: ${(data.dog_probability * 100).toFixed(2)}%<br>` +
+          `Cat probability: ${(data.cat_probability * 100).toFixed(2)}%`;
+        statusBox.textContent = "Done.";
+      } catch (err) {
+        statusBox.textContent = `Error: ${err.message}`;
+      }
+    });
+
+    checkHealth();
+  </script>
+</body>
+</html>

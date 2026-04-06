@@ -1,0 +1,4 @@
+.venv/
+PetImages/
+logs/
+__pycache__/
